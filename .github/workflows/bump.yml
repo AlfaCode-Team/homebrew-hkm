@@ -1,0 +1,74 @@
+name: Bump formula
+
+# Keep Formula/hkm.rb pinned to the kernel's latest release.
+#
+# WHY THIS RUNS HERE AND NOT IN THE KERNEL REPO
+# ---------------------------------------------
+# The kernel's release job used to write this pin itself. It cannot: a release's
+# digest does not exist until the release is published, so the pin lands after
+# the fact, and `main` on the kernel repo requires a pull request. The push was
+# refused by branch protection and `gh pr create` was refused by an organisation
+# policy — "GitHub Actions is not permitted to create or approve pull requests" —
+# which no workflow can grant itself. Eight releases shipped with a stale formula
+# behind an unread reminder issue before this moved.
+#
+# Running it here needs NO cross-repository credential: the default GITHUB_TOKEN
+# of this repository can push to this repository, and the kernel's releases are
+# public to read.
+#
+# ON THE SCHEDULE
+# ---------------
+# GitHub disables a scheduled workflow in a repository with no commit activity
+# for 60 days. This repo gets a commit per kernel release, so the schedule keeps
+# itself alive as long as releases are more frequent than that — and if they are
+# not, a `workflow_dispatch` re-arms it. The lag is at most one interval; adding
+# a deploy key to the kernel repo so its release job can dispatch this workflow
+# would make it immediate, at the cost of the one secret this design avoids.
+
+"on":
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+  # Here so that a kernel-side dispatch works the day someone wires one up.
+  # Unused today, and harmless unused.
+  repository_dispatch:
+    types: [kernel-released]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bump-formula
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    name: Pin to the latest kernel release
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rewrite the pin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tools/bump.sh
+
+      - name: Check the formula still parses
+        # Cheap guard against a bad rewrite reaching users: the rewrite is two
+        # awk substitutions, and a broken formula is only discovered at
+        # `brew install` otherwise. Ruby is on the runner; Homebrew need not be.
+        run: ruby -c Formula/hkm.rb
+
+      - name: Commit and push
+        run: |
+          if git diff --quiet -- Formula/hkm.rb; then
+            echo "Formula already points at the latest release — nothing to do."
+            exit 0
+          fi
+          VERSION="$(sed -n 's|^  url ".*/download/v\([^/]*\)/.*|\1|p' Formula/hkm.rb)"
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/hkm.rb
+          git commit -m "chore: point the formula at v${VERSION}"
+          git push
+          echo "::notice::formula pinned to v${VERSION}"
