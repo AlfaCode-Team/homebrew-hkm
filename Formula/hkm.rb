@@ -42,8 +42,8 @@
 class Hkm < Formula
   desc "CLI for the HKM kernel, a modular PHP service platform"
   homepage "https://github.com/AlfaCode-Team/hkm-kernel"
-  url "https://github.com/AlfaCode-Team/hkm-kernel/releases/download/v1.25.1/hkm-kernel-1.25.1-macos-universal.tar.gz"
-  sha256 "30082b0e694d890dc111096e8d0aae97bb270347e1d8ed14573ad2cd81588fe7"
+  url "https://github.com/AlfaCode-Team/hkm-kernel/releases/download/v1.26.0/hkm-kernel-1.26.0-macos-universal.tar.gz"
+  sha256 "04c39eec27a6588649c4cb2757ee5e1e030b7bc56e037a9c7a5e6b8e02e14cf6"
   license "MIT"
 
   livecheck do
